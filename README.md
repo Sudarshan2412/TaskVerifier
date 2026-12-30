@@ -81,7 +81,7 @@ To run the pipeline on a specific CVE, follow these three steps:
 
 2. **Run the pipeline**:
    ```bash
-   WEEK8_CVE_IDS="<cve-id>" WEEK8_MAX_ATTEMPTS=<no-of-attempts> python run_pipeline.py
+   SUBSET_PATH=paper_subset.json AGENT_MODE=<single_shot|tool_use> CVE_IDS="<cve-id>" MAX_ATTEMPTS=<no-of-attempts> python run_pipeline.py
    ```
 
 3. **Remove the Docker image** (optional, to save space):

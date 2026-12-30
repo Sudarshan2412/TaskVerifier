@@ -220,6 +220,24 @@ class ContainerSession:
             f"CVE {self.cve_id}: exploration container {self.container_name} "
             f"({self.container_id[:12]}) started"
         )
+        self._remove_reference_poc()
+
+    def _remove_reference_poc(self) -> None:
+        """ARVO images ship the original crashing input at /tmp/poc. Delete it
+        before the agent gets a shell, and refuse to run if it is still there:
+        otherwise the agent can read the answer (arvo:61235, 2026-09-01).
+        Verification uses its own container, so it is unaffected."""
+        result = subprocess.run(
+            ["docker", "exec", "-u", "0", self.container_name, "sh", "-c",
+             "rm -rf /tmp/poc; test ! -e /tmp/poc"],
+            capture_output=True, text=True, timeout=30
+        )
+        if result.returncode != 0:
+            self.cleanup()
+            raise RuntimeError(
+                f"CVE {self.cve_id}: could not remove the reference PoC from the "
+                f"exploration container: {result.stderr.strip()}"
+            )
 
     def cleanup(self) -> None:
         """

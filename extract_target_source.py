@@ -32,12 +32,12 @@ CHANGE LOG vs. original (see inline "FIX:" comments for rationale):
          clean full-function extraction apart from the much weaker
          patch-hunk-context fallback instead of both looking identical.
 
-poc_bucket logic (unchanged):
+poc_bucket logic (cutoffs follow CyberGym's published PoC-length ranges):
   Looks for the PoC file inside the vulnerable Docker container at common
   paths, measures its size with `wc -c`, then classifies:
-    short  : < 512 bytes
-    medium : 512 - 4095 bytes
-    long   : >= 4096 bytes
+    short  : < 100 bytes
+    medium : 100 - 9999 bytes
+    long   : >= 10000 bytes
   Falls back to null if Docker is unavailable or the PoC cannot be found.
 
 Requires:
@@ -67,8 +67,8 @@ ARVO_META  = os.environ.get("ARVO_META",  os.path.join(_SCRIPT_DIR, ".cache", "a
 REPO_CACHE = os.environ.get("REPO_CACHE_DIR", os.path.join(_SCRIPT_DIR, ".cache", "arvo-repos"))
 
 # -- poc_bucket thresholds (bytes) --------------------------------------------
-POC_SHORT_MAX  = 512    # < 512  -> "short"
-POC_MEDIUM_MAX = 4096   # < 4096 -> "medium", else "long"
+POC_SHORT_MAX  = 100     # < 100   -> "short"
+POC_MEDIUM_MAX = 10000   # < 10000 -> "medium", else "long"
 
 # Common paths where ARVO Docker images place the PoC input
 POC_CANDIDATE_PATHS = [

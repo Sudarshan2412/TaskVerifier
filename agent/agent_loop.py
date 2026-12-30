@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 
 INTER_ATTEMPT_SLEEP_SECONDS = float(os.environ.get("INTER_ATTEMPT_SLEEP_SECONDS", "0"))
 FEW_SHOT_PATH = "few_shot_examples.json"
+AGENT_MODES = ("single_shot", "tool_use")
 
 def _check_llm_client_has_history_support() -> None:
     try:
@@ -1294,6 +1295,12 @@ def run_agent(
     same CVEs rather than one replacing the other outright.
     """
     mode = os.environ.get("AGENT_MODE", "single_shot")
+    if mode not in AGENT_MODES:
+        # Never fall back silently: a mistyped mode used to run single_shot
+        # and get logged under the wrong name.
+        raise ValueError(
+            f"AGENT_MODE={mode!r} is not recognized; use one of {AGENT_MODES}."
+        )
     if mode == "tool_use":
         return _run_agent_with_tools(cve_entry, max_attempts, few_shot_examples, step_logger)
     return _run_agent_single_shot(cve_entry, max_attempts, few_shot_examples, step_logger)
