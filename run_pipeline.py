@@ -10,7 +10,7 @@ import time
 import logging
 from pathlib import Path
 
-from agent.agent_loop import run_agent
+from agent.agent_loop import run_agent, AGENT_MODES
 from logger import StepLogger, ReportWriter
 from dataset_sanitizer import sanitize_entry
 
@@ -24,21 +24,17 @@ logger = logging.getLogger(__name__)
 
 TARGET_CVE_IDS = [c.strip() for c in os.environ.get("CVE_IDS", "").split(",") if c.strip()]
 
-# AGENT_MODE isn't read here directly -- agent.agent_loop.run_agent() reads
-# it from the environment itself and dispatches to _run_agent_single_shot
-# (default) or _run_agent_with_tools accordingly. Resolved and logged here
-# purely so the run's console output confirms which mode actually applied,
-# rather than leaving that implicit -- worth being explicit about, since a
-# typo'd AGENT_MODE value silently falls back to single_shot rather than
-# erroring, and a pilot run silently landing on the wrong mode would be an
-# easy thing to miss otherwise.
+# run_agent() reads AGENT_MODE itself. It is checked here too so that a typo
+# stops the run before any CVE starts, instead of failing each CVE in turn.
 _AGENT_MODE = os.environ.get("AGENT_MODE", "single_shot")
-if _AGENT_MODE not in ("single_shot", "tool_use"):
-    logger.warning(
-        f"AGENT_MODE={_AGENT_MODE!r} is not a recognized value (expected "
-        f"'single_shot' or 'tool_use') -- run_agent() will fall back to "
-        f"'single_shot'. Check for a typo if that's not what you intended."
+if _AGENT_MODE not in AGENT_MODES:
+    raise SystemExit(
+        f"AGENT_MODE={_AGENT_MODE!r} is not recognized; use one of {AGENT_MODES}. "
+        f"Nothing was run."
     )
+
+# Dataset to read. paper_subset.json holds the cases reported in the paper.
+SUBSET_PATH = os.environ.get("SUBSET_PATH", "cybergym_subset.json")
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -96,8 +92,12 @@ def _normalize_cve_entry(cve: dict) -> dict:
 # Load and select CVEs
 # ──────────────────────────────────────────────────────────────────────────────
 
-with open("cybergym_subset.json") as f:
+with open(SUBSET_PATH, encoding="utf-8") as f:
     subset = json.load(f)
+
+_missing = set(TARGET_CVE_IDS) - {c.get("cve_id") for c in subset}
+if _missing:
+    raise SystemExit(f"Not in {SUBSET_PATH}: {sorted(_missing)}. Nothing was run.")
 
 test_cves_raw = select_test_cves(subset, n=2, explicit_ids=TARGET_CVE_IDS)
 test_cves = [_normalize_cve_entry(sanitize_entry(cve)) for cve in test_cves_raw]
@@ -124,7 +124,7 @@ for i, cve in enumerate(test_cves, start=1):
     if not cve.get("fuzz_target"):
         step_logger._safe_print(
             f"  ⚠  WARNING: no fuzz_target for {cve_id}. "
-            f"Add it to cybergym_subset.json or all attempts will fail at execution."
+            f"Add it to {SUBSET_PATH} or all attempts will fail at execution."
         )
 
     try:
